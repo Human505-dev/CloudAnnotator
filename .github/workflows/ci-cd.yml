@@ -33,7 +33,7 @@ jobs:
 
       - name: Run Flake8 Linting
         run: |
-          flake8 src/ tests/ --max-line-length=120
+          flake8 lambda_function.py src/ tests/ --max-line-length=120
 
       - name: Run Unit Tests
         run: |
@@ -66,11 +66,8 @@ jobs:
 
       - name: Package Lambda Code
         run: |
-          mkdir -p package
-          cp -r src/* package/
-          cd package
-          zip -r ../lambda_package.zip .
-          cd ..
+          # Keep src/ as a package so its relative imports work inside Lambda
+          zip -r lambda_package.zip lambda_function.py src
 
       - name: Deploy Lambda Function
         run: |

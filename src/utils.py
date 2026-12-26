@@ -1,8 +1,16 @@
 import logging
+import os
 import time
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
+
+OUTPUT_PREFIX = "annotated/"
+
+
+def output_key(key, extension):
+    """photos/dog.png -> annotated/dog.png.jpg (keeping the full name stops dog.png and dog.jpg colliding)"""
+    return f"{OUTPUT_PREFIX}{os.path.basename(key)}.{extension}"
 
 
 def retry(func, retries=2, delay=2):

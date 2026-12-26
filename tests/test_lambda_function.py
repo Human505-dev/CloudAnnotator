@@ -25,11 +25,10 @@ class TestLambdaFunction(unittest.TestCase):
         from src import lambda_function as lf
 
     @patch("src.lambda_function.detect_labels")
-    @patch("src.lambda_function.draw_label_text")
     @patch("src.lambda_function.sns_publish")
     @patch.dict(os.environ, {"SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:TestTopic"})
     def test_label_confidence_combined(
-        self, mock_sns_publish, mock_draw_label_text, mock_detect_labels
+        self, mock_sns_publish, mock_detect_labels
     ):
         mock_detect_labels.return_value = [
             {
@@ -66,7 +65,6 @@ class TestLambdaFunction(unittest.TestCase):
 
             self.assertEqual(result["statusCode"], 200)
             self.assertEqual(result["labels_detected"], 1)
-            mock_draw_label_text.assert_called_once()
             mock_s3.get_object.assert_called_with(Bucket=self.bucket_name, Key="images/test.jpg")
 
     @patch("src.lambda_function.detect_labels")
@@ -111,7 +109,7 @@ class TestLambdaFunction(unittest.TestCase):
             mock_sns_publish.assert_called_once()
             args, kwargs = mock_sns_publish.call_args
             subject = args[2] if len(args) > 2 else kwargs.get("subject", "")
-            self.assertIn("Drawing Error", subject)
+            self.assertIn("Annotation Error", subject)
 
     @patch("src.lambda_function.detect_labels")
     @patch("src.lambda_function.sns_publish")
@@ -151,9 +149,8 @@ class TestLambdaFunction(unittest.TestCase):
 
     @patch("src.lambda_function.detect_labels")
     @patch("src.lambda_function.draw_bounding_boxes")
-    @patch("src.lambda_function.draw_label_text")
     @patch("src.lambda_function.sns_publish")
-    def test_lambda_handler_success(self, mock_sns_publish, mock_draw_label_text, mock_draw, mock_detect):
+    def test_lambda_handler_success(self, mock_sns_publish, mock_draw, mock_detect):
         mock_detect.return_value = [
             {
                 "Name": "TestObject",
@@ -200,4 +197,3 @@ class TestLambdaFunction(unittest.TestCase):
             self.assertEqual(result["statusCode"], 200)
             self.assertEqual(result["labels_detected"], 1)
             mock_draw.assert_called_once()
-            mock_draw_label_text.assert_called_once()

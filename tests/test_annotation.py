@@ -21,37 +21,22 @@ def test_draw_label_text_runs():
     )
 
 
-def test_draw_bounding_boxes_runs(monkeypatch):
-    # Mock boto3 s3 client
-    class MockS3:
-        def get_object(self, Bucket, Key):
-            img = Image.new("RGB", (100, 100), color="blue")
-            buf = io.BytesIO()
-            img.save(buf, format="JPEG")
-            buf.seek(0)
-            return {"Body": buf}
+def make_photo():
+    buffer = io.BytesIO()
+    Image.new("RGB", (100, 100), color="blue").save(buffer, format="JPEG")
+    return buffer.getvalue()
 
-        def upload_file(self, Filename, Bucket, Key):
-            return True
 
-    class MockSession:
-        def client(self, service):
-            return MockS3()
+def label(confidence):
+    box = {"Left": 0, "Top": 0, "Width": 1, "Height": 1}
+    return [{"Name": "TestObj", "Confidence": confidence, "Instances": [{"BoundingBox": box}]}]
 
-    # Sample labels
-    labels = [
-        {
-            "Name": "TestObj",
-            "Confidence": 90.0,
-            "Instances": [{"BoundingBox": {"Left": 0, "Top": 0, "Width": 1, "Height": 1}}]
-        }
-    ]
 
-    session = MockSession()
-    annotation.draw_bounding_boxes(
-        bucket="test-bucket",
-        photo="test.jpg",
-        labels=labels,
-        session=session,
-        min_confidence=50.0
-    )
+def test_draw_bounding_boxes_draws():
+    red, _, blue = annotation.draw_bounding_boxes(make_photo(), label(90.0), 50.0).getpixel((0, 50))
+    assert red > 200 and blue < 50
+
+
+def test_draw_bounding_boxes_ignores_low_confidence():
+    red, _, blue = annotation.draw_bounding_boxes(make_photo(), label(40.0), 50.0).getpixel((0, 50))
+    assert red < 50 and blue > 200

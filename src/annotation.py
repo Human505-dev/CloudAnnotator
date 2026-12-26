@@ -1,9 +1,6 @@
-from PIL import Image, ImageDraw, ImageFont
-import os
 import io
-import tempfile
-from datetime import datetime
-from .utils import retry
+
+from PIL import Image, ImageDraw, ImageFont
 
 
 def draw_label_text(draw, text, position, bbox_width, bbox_height, img_height, fill='white', bg='red'):
@@ -41,10 +38,9 @@ def draw_label_text(draw, text, position, bbox_width, bbox_height, img_height, f
     draw.text((rect_x0 + padding, text_y), text, fill=fill, font=font)
 
 
-def draw_bounding_boxes(bucket, photo, labels, session, min_confidence=70.0):
-    s3 = session.client('s3')
-    image_obj = retry(lambda: s3.get_object(Bucket=bucket, Key=photo))
-    image = Image.open(io.BytesIO(image_obj['Body'].read()))
+def draw_bounding_boxes(photo, labels, min_confidence=70.0):
+    """Return the photo (bytes) as an image with a labeled box around every detected object."""
+    image = Image.open(io.BytesIO(photo)).convert("RGB")  # JPEG output has no transparency
     img_width, img_height = image.size
     draw = ImageDraw.Draw(image)
 
@@ -64,10 +60,4 @@ def draw_bounding_boxes(bucket, photo, labels, session, min_confidence=70.0):
             text_combined = f"{label['Name']} {confidence:.1f}%"
             draw_label_text(draw, text_combined, (left, top), width, height, img_height)
 
-    # Save locally and upload to S3
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_filename = f"annotated_{timestamp}_{os.path.basename(photo)}"
-    local_path = os.path.join(tempfile.gettempdir(), output_filename)
-    image.save(local_path)
-    s3.upload_file(local_path, bucket, f"annotated/{output_filename}")
-    return local_path
+    return image
