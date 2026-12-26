@@ -121,6 +121,8 @@ This project uses GitHub Actions to automate deployment:
 - Package the Lambda function (the Pillow layer is built and attached separately)
 - Deploy the Lambda code to AWS with a least-privilege IAM user
 > [!NOTE]
+> The deploy job only runs when the repository variable `DEPLOY_ENABLED` is set to `true`.
+>
 > Secrets such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are stored securely in **GitHub Actions Secrets.**
 
 # IAM Security
