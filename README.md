@@ -1,10 +1,9 @@
 ![Python](https://img.shields.io/badge/python-3.13-blue)
-![Build Status](https://github.com/Human505-oatmeal/CloudAnnotator/actions/workflows/ci-cd.yml/badge.svg)
-![Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)
+![Build Status](https://github.com/Human505-dev/CloudAnnotator/actions/workflows/ci-cd.yml/badge.svg)
 
 # CloudAnnotator
 
-Cloud Annotator is a serverless image-processing built on AWS Lambda and Amazon Rekognition. The system automatically analyzes images uploaded to S3, extracts object labels and bounding boxes using Rekognition, and annotates the image using a custom Pillow-based annotation layer. The annotated image and metadata are then stored back in S3 for downstream use.
+CloudAnnotator is a serverless image-processing pipeline built on AWS Lambda and Amazon Rekognition. The system automatically analyzes images uploaded to S3, extracts object labels and bounding boxes using Rekognition, and annotates the image using a custom Pillow-based annotation layer. The annotated image and metadata are then stored back in S3 for downstream use.
 
 > [!NOTE]
 > This project was built as a demonstration for production-level serverless architecture, CI/CD automation with GitHub Actions, IAM least-privilege security practices, and modular Python design intended for scalability.
@@ -28,7 +27,8 @@ Before using CloudAnnotator, ensure you have the following installed or configur
 - CI/CD using GitHub Actions for automated deployment
 - Architecture diagram included
 - SNS notifications for empty results or runtime errors
-- CloudWatch logging and custom metrics
+- Label metadata saved as JSON next to each annotated image
+- CloudWatch logging
 
 # Architecture Overview
 ![CloudAnnotator serverless architecture showing S3 bucket uploads, Lambda functions for Rekognition and annotation, and output storage back to S3](/docs/CloudAnnotator_Architecture.png)
@@ -60,16 +60,17 @@ CloudAnnotator/
 │       └── ci-cd.yml
 │
 ├── layers/
-│   └── pillow_layer.zip
+│   └── pillow-layer.zip
 │
 ├── src/
 │   ├── lambda_function.py
 │   ├── utils.py
 │   ├── annotation.py
-│   └── rekognition.py
+│   └── rekognition_client.py
 │
 ├── tests/
 │   ├── test_lambda_function.py
+│   ├── test_pipeline.py
 │   ├── test_utils.py
 │   └── test_annotation.py
 │
@@ -82,8 +83,9 @@ CloudAnnotator/
 │       └── project_showcase.gif
 │
 ├── docker/
-│   └── Dockerfile
+│   └── dockerfile
 │
+├── lambda_function.py
 ├── requirements.txt
 ├── .gitignore
 ├── LICENSE
@@ -95,23 +97,35 @@ CloudAnnotator/
 - Amazon Rekognition
 - Amazon S3
 - Amazon SNS
-- CloudWatch Logs & Metrics
+- CloudWatch Logs
 - GitHub Actions
 - Python (Pillow, boto3)
 - Docker (optional, for Pillow layer packaging)
+
+# Configuration
+Set these environment variables on the Lambda function:
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `SNS_TOPIC_ARN` | Yes | | Topic for error and empty-result alerts |
+| `ANNOTATED_BUCKET` | No | The source bucket | Where results are saved, under `annotated/` |
+| `CONFIDENCE_THRESHOLD` | No | `70` | Minimum confidence for a label |
+| `MAX_LABELS` | No | `10` | Maximum labels per image |
+
+The handler is `lambda_function.lambda_handler`. The bucket and the function must be in the same AWS region.
 
 # CI/CD Pipeline
 This project uses GitHub Actions to automate deployment:
 - Detect changes pushed to `main`
 - Install dependencies and run unit tests
-- Package Lambda function and layer
-- Deploy to AWS using IAM OIDC (no long-lived credentials)
+- Package the Lambda function (the Pillow layer is built and attached separately)
+- Deploy the Lambda code to AWS with a least-privilege IAM user
 > [!NOTE]
 > Secrets such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are stored securely in **GitHub Actions Secrets.**
 
 # IAM Security
 <details><summary>Deployment & Execution Roles (click to expand)</summary>
-The deployment role assumes least-privilege IAM policy granting only:
+The deployment user has a least-privilege IAM policy granting only:
 - `lambda:UpdateFunctionCode`
 - `iam:PassRole`
 - Read access to Lambda configuration
@@ -241,5 +255,5 @@ pip install -r requirements.txt
 
 Run all tests:
 ```bash
-pytest -v
+python -m pytest -v
 ```
