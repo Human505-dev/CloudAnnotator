@@ -7,35 +7,29 @@ def draw_label_text(draw, text, position, bbox_width, bbox_height, img_height, f
     x, y = position
     font_path = "/opt/fonts/DejaVuSans-Bold.ttf"
 
+    def measure(size):
+        try:
+            font = ImageFont.truetype(font_path, size)
+        except Exception:
+            font = ImageFont.load_default(size)
+        left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+        return font, right - left, bottom - top
+
     font_size = max(int(bbox_height * 0.5), int(img_height * 0.03), 12)
-    try:
-        font = ImageFont.truetype(font_path, font_size)
-    except Exception:
-        font = ImageFont.load_default()
-
-    bbox_text = draw.textbbox((0, 0), text, font=font)
-    text_width = bbox_text[2] - bbox_text[0]
-    text_height = bbox_text[3] - bbox_text[1]
-
+    font, text_width, text_height = measure(font_size)
     while text_width > bbox_width and font_size > 6:
         font_size -= 1
-        try:
-            font = ImageFont.truetype(font_path, font_size)
-        except Exception:
-            font = ImageFont.load_default()
-        bbox_text = draw.textbbox((0, 0), text, font=font)
-        text_width = bbox_text[2] - bbox_text[0]
+        font, text_width, text_height = measure(font_size)
 
     padding = 2
     rect_x0 = x
     rect_y0 = max(y - text_height - padding*2, 0)
     rect_x1 = x + text_width + padding*2
-    rect_y1 = y
+    rect_y1 = max(y, rect_y0 + text_height + padding*2)
     draw.rectangle([rect_x0, rect_y0, rect_x1, rect_y1], fill=bg)
 
-    ascent, _ = font.getmetrics()
-    text_y = rect_y0 + padding - int(ascent * 0.15)
-    draw.text((rect_x0 + padding, text_y), text, fill=fill, font=font)
+    # Anchor at the top of the letters so the text sits inside the background
+    draw.text((rect_x0 + padding, rect_y0 + padding), text, fill=fill, font=font, anchor="lt")
 
 
 def draw_bounding_boxes(photo, labels, min_confidence=70.0):
